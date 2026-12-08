@@ -14,7 +14,7 @@ This block is maintained by Codex Kit. Edit project-specific instructions outsid
 
 - Follow human-authored repository instructions outside this managed block.
 - Use Ponytail for coding simplicity when the global plugin is available.
-- Use `$plan-with-subagents` or `$implement-plan-with-subagents` when the matching workflow adds value. Neither skill requires delegation.
+- Use `$plan-with-subagents` or `$implement-plan-with-subagents` when the matching workflow adds value. Planning may be solo; the approved-plan implementation skill requires one worker and three distinct reviewers.
 - Use native Codex subagents only for independent, bounded work; use Ruflo only for durable coordination across three or more dependent workstreams.
 - Graphify installation, graph builds, and hooks require explicit project consent.
 
@@ -40,7 +40,7 @@ This profile supplies the small, always-loaded rules for every Codex Kit project
 #### Plan, delegation, and validation
 
 - Reviews are read-only unless changes are requested. Diagnose before fixing; plan cross-cutting or risky changes and add deterministic regression coverage when behavior changes.
-- Default to one parent. Delegate only independent work or consequential review, usually no more than two focused subagents at once, one level deep, with non-overlapping ownership.
+- Default to one parent. Delegate only independent work or consequential review, usually no more than two focused subagents at once, one level deep, with non-overlapping ownership. The explicit approved-plan implementation workflow uses its own role requirements and opt-in nesting profile.
 - Wait for relevant subagents; the main agent synthesizes decisions and owns the final patch.
 - Run the narrowest relevant test first, then applicable type, lint, integration, and build checks. Do not claim a check passed without evidence.
 - Review the final diff for scope, generated noise, secrets, and useful failure behavior; report results, skipped checks, and necessary follow-up.

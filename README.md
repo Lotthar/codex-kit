@@ -263,7 +263,7 @@ The developer preset installs the core skills below under `.agents/skills/`; the
 | Skill | Use |
 | --- | --- |
 | `$plan-with-subagents` | Read-only mapping, guard, and slicing for non-trivial plans |
-| `$implement-plan-with-subagents` | Bounded implementation workers, tests, validation, and final review for approved plans |
+| `$implement-plan-with-subagents` | One implementation worker and three mandatory, independent reviews for approved plans |
 | `$debug-fix-with-subagents` | Evidence-first reproduction and parallel root-cause scouting for non-trivial bugs |
 | `$qa-e2e-sweep` | Evidence-based local UI/API/data/integration QA without silently fixing product code |
 | `$playwright-e2e-setup` | Project-scoped, auth-safe, cross-platform Playwright setup |
@@ -392,3 +392,9 @@ codex-kit content upgrade --ref NEW_COMMIT --yes
 ```
 
 Kit reads the tracked tree at that commit and preserves changed or unowned skill directories. It transfers the ten receipt-owned Higgsfield directories and retains the four existing creator-operation links in their checkout. A pending transfer resumes from its recorded step. Use `--with-tools` with setup or upgrade to preview or install the pinned HyperFrames npm runtime into an isolated location; that option may access the npm registry. FFmpeg and a supported browser remain host prerequisites. The old Kit workflow-skills/higgsfield-* directories are retained for provenance and are no longer installed by global setup. New sessions are needed for reliable skill discovery.
+
+### Approved-plan implementation with subagents
+
+Invoke `$implement-plan-with-subagents` after approving a plan. The worker writes; plan coverage, maintainability, and correctness each get a read-only review of the same candidate. Require distinct actual worker/reviewer models, not just distinct role names. For authorized nested read-only support in the CLI, open the project with `codex --profile codex-kit-implementation` and invoke the skill explicitly. Normal sessions remain at one delegation level.
+
+From this checkout, preview the targeted upgrade with `node scripts/install-implementation-workflow.mjs` and apply with `--yes`. The installer preserves existing worker and reviewer model choices and refuses routing drift. Existing legacy roles are not deleted.

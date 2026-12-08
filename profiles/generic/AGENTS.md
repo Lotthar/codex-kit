@@ -19,7 +19,7 @@ This profile supplies the small, always-loaded rules for every Codex Kit project
 ## Plan, delegation, and validation
 
 - Reviews are read-only unless changes are requested. Diagnose before fixing; plan cross-cutting or risky changes and add deterministic regression coverage when behavior changes.
-- Do not delegate trivial work. For medium or larger work, use one level of focused subagents with non-overlapping ownership; never create recursive subagent trees.
+- Default to one parent. Delegate only independent work or consequential review, usually no more than two focused subagents at once, one level deep, with non-overlapping ownership. The explicit approved-plan implementation workflow uses its own role requirements and opt-in nesting profile.
 - Wait for relevant subagents; the main agent synthesizes decisions and owns the final patch.
 - Run the narrowest relevant test first, then applicable type, lint, integration, and build checks. Do not claim a check passed without evidence.
 - Review the final diff for scope, generated noise, secrets, and useful failure behavior; report results, skipped checks, and necessary follow-up.

@@ -4,7 +4,7 @@ import { mkdir, mkdtemp, readFile, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { applyGlobal, applyModelRoutingPlan, globalPlan, modelRoutingStatus } from '../src/global.mjs';
-import { modelRoutingStatePath, parseModelCatalog, resolveModelRouting } from '../src/model-routing.mjs';
+import { modelRoutingStatePath, parseModelCatalog, renderPinnedAgent, resolveModelRouting } from '../src/model-routing.mjs';
 
 const catalog = [
   { slug: 'gpt-6.2-sol', supported_reasoning_levels: [{ effort: 'medium' }] },
@@ -20,12 +20,15 @@ test('resolves current roles, older fallbacks, and unavailable catalog', () => {
   const { assets } = resolveModelRouting(catalog);
   assert.deepEqual(assets.map(({ id, model, effort }) => ({ id, model, effort })), [
     { id: 'orchestrator', model: 'gpt-6.2-sol', effort: 'medium' },
+    { id: 'implementation', model: 'gpt-6.2-sol', effort: 'medium' },
     { id: 'focused', model: 'gpt-6-luna', effort: 'low' },
     { id: 'visual', model: 'gpt-6.1-terra', effort: 'medium' },
     { id: 'deep', model: 'gpt-6.2-astra', effort: 'high' },
     { id: 'mapper', model: 'gpt-6-luna', effort: 'medium' },
     { id: 'worker', model: 'gpt-6.1-terra', effort: 'medium' },
     { id: 'reviewer', model: 'gpt-6.2-sol', effort: 'medium' },
+    { id: 'plan_guard', model: 'gpt-6.2-sol', effort: 'medium' },
+    { id: 'clean_code', model: 'gpt-6-luna', effort: 'medium' },
     { id: 'support', model: 'gpt-6-luna', effort: 'low' },
     { id: 'escalation', model: 'gpt-6.2-astra', effort: 'high' },
     { id: 'validation', model: 'gpt-6-luna', effort: 'low' }
@@ -94,4 +97,22 @@ test('rejects a state target that escapes Codex home before reading it', async (
   await mkdir(join(home, '.codex-kit'));
   await writeFile(modelRoutingStatePath(home), JSON.stringify({ assets: [{ target: '../outside', hash: 'x' }] }));
   await assert.rejects(() => applyModelRoutingPlan({ home, routing: resolveModelRouting(catalog) }), /Invalid model-routing state target/);
+});
+
+
+test('isolates nesting to the implementation profile and avoids same-model reviewer fallbacks', () => {
+  const assets = resolveModelRouting(catalog).assets;
+  const asset = (id) => assets.find((row) => row.id === id);
+  assert.match(asset('implementation').content, /max_depth = 2/);
+  assert.match(asset('orchestrator').content, /max_depth = 1/);
+  for (const id of ['reviewer', 'plan_guard', 'clean_code']) {
+    assert.match(asset(id).content, /sandbox_mode = "read-only"/);
+    assert.match(asset(id).content, /at most one read-only/);
+  }
+  assert.match(asset('worker').content, /sandbox_mode = "workspace-write"/);
+  assert.match(asset('support').content, /Do not spawn children/);
+  const constrained = resolveModelRouting(catalog.filter(({ slug }) => slug === 'gpt-6.2-sol')).assets;
+  assert.equal(constrained.find(({ id }) => id === 'worker').model, 'gpt-6.2-sol');
+  assert.equal(constrained.find(({ id }) => id === 'reviewer').model, null);
+  assert.equal(renderPinnedAgent('reviewer', 'gpt-6.2-sol', 'medium').model, 'gpt-6.2-sol');
 });

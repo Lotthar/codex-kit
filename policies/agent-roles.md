@@ -1,8 +1,8 @@
 # Codex agent role contracts and migration
 
-Use one agent per distinct question. The parent owns scope, file assignment, synthesis, and final decisions; ordinary workflows use one delegation level. A read-only instruction is not a sandbox boundary. Use an appropriate parent sandbox and verify write ownership on integration.
+Use one agent per distinct question. The parent owns scope, file assignment, synthesis, and final decisions; ordinary workflows use one delegation level. The dedicated implementation profile permits one explicitly authorized read-only leaf per required role. A read-only instruction is not a sandbox boundary. Use an appropriate parent sandbox and verify write ownership on integration.
 
-The preferred set is **11 roles**, not 13 workers per task. The five Kit roles and `validation_runner` are managed by the model-routing component. The specialist role names below refer to existing global definitions. Preserve existing model selections during wording-only migrations.
+The preferred set is **13 roles**, not 13 workers per task. The seven Kit roles and `validation_runner` are managed by the model-routing component. The specialist role names below refer to existing global definitions. Preserve existing model selections during wording-only migrations.
 
 | Canonical role | Output boundary | Existing role names to migrate |
 | --- | --- | --- |
@@ -10,6 +10,8 @@ The preferred set is **11 roles**, not 13 workers per task. The five Kit roles a
 | `codex_kit_support` | Extract a fact from existing evidence; no fresh execution. | `failure_log_analyzer`, `implement_docs_scout` |
 | `codex_kit_worker` | One approved code or test slice with explicit file ownership. | `implement_worker`, `implementation-worker`, `implement_test_writer` |
 | `codex_kit_reviewer` | Review a named diff or plan; findings with severity, evidence, and verification. | `reviewer`, `patch_reviewer`, `risk_checker` |
+| `codex_kit_plan_guard` | Evidence per approved criterion; no patch or general code review. | `implement_plan_guard` |
+| `codex_kit_clean_code` | Concrete maintainability findings only; no patch, correctness or plan verdict. | `implement_clean_code_reviewer` |
 | `codex_kit_escalation` | Independent second opinion on unresolved consequential hypotheses. | `root_cause_scout` |
 | `validation_runner` | Run one existing safe local reproduction or acceptance check; command, status, and evidence. | `repro_runner`, `implement_validation_runner` |
 | `qa_ui_e2e` | Functional browser journeys; not contrast, focus, or layout review. | Retain same name. |

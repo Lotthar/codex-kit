@@ -26,11 +26,12 @@ test('profiles are compact, composable, and practical', async () => {
   }
 });
 
-test('generic profile owns safe one-level delegation policy', async () => {
+test('generic profile defaults to one agent and one level, with the explicit implementation exception', async () => {
   const content = await profile('generic');
-  assert.match(content, /Do not delegate trivial/);
-  assert.match(content, /one level of focused subagents/);
-  assert.match(content, /never create recursive subagent trees/i);
+  assert.match(content, /Default to one parent/);
+  assert.match(content, /only independent work or consequential review/);
+  assert.match(content, /one level deep, with non-overlapping ownership/);
+  assert.match(content, /explicit approved-plan implementation workflow uses its own role requirements and opt-in nesting profile/);
   assert.match(content, /Wait for relevant subagents/);
   assert.match(content, /main agent synthesizes decisions and owns the final patch/);
 });

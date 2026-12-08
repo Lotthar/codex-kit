@@ -20,6 +20,7 @@ for (const a of base) {
   const file = join(home, a.target);
   const isOwned = owned.has(a.target);
   const info = await lstat(file).catch((err) => { if (err.code !== 'ENOENT') throw err; });
+  if (!isOwned && ['implementation', 'plan_guard', 'clean_code'].includes(a.id) && !info) continue;
   if (!isOwned && a.id === 'validation' && !info) {
     if (!validatorSelection) throw new Error('Support role must precede validation.');
     assets.push(resolveModelRouting(validatorSelection).assets.find((item) => item.id === a.id));
