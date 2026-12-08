@@ -1,0 +1,6 @@
+interface:
+  display_name: "Higgsfield Creative Director"
+  short_description: "Plan and stage reviewable Higgsfield content productions"
+  default_prompt: "Use $higgsfield-creative-director to turn my content brief into a staged Higgsfield production plan."
+policy:
+  allow_implicit_invocation: false

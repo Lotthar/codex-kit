@@ -1,6 +1,6 @@
 ---
 name: continuous-clean-code-refactor
-description: Clean code refactor cleanup SOLID clean architecture readability maintainability technical debt workflow for existing repositories; performs behavior-preserving incremental repository cleanup with tests, repo-pattern detection, subagents for large work, and hooks-aware continuation.
+description: "Apply an approved multi-module refactor in reversible batches without changing behavior. Not for feature work, routine small edits, or automatic session continuation."
 ---
 
 # Continuous Clean Code Refactor
@@ -9,21 +9,7 @@ Use this skill to perform safe, behavior-preserving cleanup of existing reposito
 
 ## When to use
 
-Use this skill implicitly whenever the user asks to:
-- refactor code
-- clean up a codebase
-- improve readability
-- apply clean code practices
-- apply clean architecture
-- reduce technical debt
-- improve maintainability
-- reorganize files/modules
-- simplify conditionals
-- use guard clauses
-- remove unnecessary delegates/wrappers
-- make files/classes/functions smaller
-- improve SOLID boundaries
-- prepare code for future development
+Use this skill when the user explicitly requests a behavior-preserving cleanup spanning several modules, and baseline checks and reversible batches are useful. For an ordinary bounded refactor, use `refactor-with-tests`; for findings only, use a review workflow.
 
 Do not use this skill for:
 - pure feature implementation unless the user also asks for cleanup
@@ -141,6 +127,8 @@ Do not declare completion until:
 
 ## State file
 
+Use state only as a progress record. Resume work only when explicitly requested; never use persisted state to continue an unrelated session.
+
 Maintain `.codex/clean-code-refactor/state.json` during active cleanup with this shape:
 
 ```json
@@ -155,8 +143,6 @@ Maintain `.codex/clean-code-refactor/state.json` during active cleanup with this
   "remaining_focus_areas": [],
   "blocked_items": [],
   "baseline_failures": [],
-  "max_stop_continuations": 8,
-  "stop_continuations_used": 0,
   "final_verification_passed": false
 }
 ```

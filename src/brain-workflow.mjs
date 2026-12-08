@@ -42,7 +42,7 @@ export async function registerProject({ home, root, project, name, externalId, t
 }
 
 export async function prepareProject({ home, ...options }) {
-  const plan = await projectPlan(options);
+  const plan = await projectPlan({ ...options, home });
   if (!plan.components.includes('obsidian-brain')) return plan;
   const registry = await loadBrainRegistry({ home });
   const entry = registry.projects.find((item) => atRoot(item, plan.root));

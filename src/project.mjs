@@ -1,12 +1,13 @@
-import { join } from 'node:path';
+import { basename, dirname, join, resolve } from 'node:path';
 import { mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
-import { tmpdir } from 'node:os';
+import { homedir, tmpdir } from 'node:os';
 import { action, atomicWrite, exists, readJson, run } from './util.mjs';
 import { renderManagedBlock, mergeManagedBlock } from './managed.mjs';
 import { detectProfiles, profileInstructions, projectName } from './profiles.mjs';
 import { kitRoot, presetComponents, validateCatalog } from './manifest.mjs';
 import { beginTransaction, copyTracked, finishTransaction, listTransactions, pathHash, removeTracked, replaceTracked, rollbackTransaction, withLock, writeTracked } from './transaction.mjs';
 import { deriveProjectKey } from './obsidian.mjs';
+import { runtimeSkillInventory } from './skill-discovery.mjs';
 
 const configPath = (root) => join(root, '.codex-kit', 'config.json');
 const statePath = (root) => join(root, '.codex-kit', 'state.json');
@@ -60,7 +61,33 @@ async function projectComponentInstructions(components) {
     .map(async (id) => ({ id, text: await readFile(join(kitRoot, manifest.components[id].source), 'utf8') })));
 }
 
-export async function projectPlan({ root, preset = 'developer', requestedConfig }) {
+async function skillPlacements({ root, assets, home, sharedSkills, inventory }) {
+  const candidates = assets.filter((asset) => asset.preferUserSkill).map((asset) => {
+    const name = basename(asset.target);
+    const base = asset.preferUserSkill === 'shared' ? sharedSkills : join(home, 'skills');
+    return { asset, name, entry: resolve(base, name, 'SKILL.md') };
+  }).filter(({ entry }) => exists(entry));
+  if (!candidates.length) return [];
+  let snapshot;
+  try { snapshot = await inventory({ root, home, includePlugins: false, timeoutMs: 5000 }); }
+  catch {
+    return candidates.map(({ asset, entry }) => ({ target: asset.target, entry, state: 'warning',
+      reason: 'User copy exists, but Codex discovery was unavailable. No project copy will be added or removed.' }));
+  }
+  return Promise.all(candidates.map(async ({ asset, name, entry }) => {
+    const activeUser = snapshot.skills.filter((skill) => skill.name === name && skill.scope === 'user' && skill.enabled === true);
+    if (!activeUser.length && !snapshot.errors.length) return null;
+    const exact = !snapshot.errors.length && activeUser.length === 1 && resolve(activeUser[0].path) === entry &&
+      await pathHash(dirname(entry)) === await pathHash(join(kitRoot, asset.source));
+    return { target: asset.target, entry, state: exact ? 'skipped' : 'warning',
+      reason: exact ? 'Matching enabled user skill; do not install a project mirror.' :
+        'User skill differs, conflicts, or could not be verified. No project copy will be added or removed.' };
+  })).then((placements) => placements.filter(Boolean));
+}
+
+export async function projectPlan({ root, preset = 'developer', requestedConfig,
+  home = process.env.CODEX_HOME || join(homedir(), '.codex'), sharedSkills = join(homedir(), '.agents', 'skills'),
+  inventory = runtimeSkillInventory }) {
   const projectRoot = await findProjectRoot(root);
   const config = requestedConfig ?? await desiredConfig(projectRoot, preset);
   const detection = await detectProfiles(projectRoot);
@@ -74,6 +101,7 @@ export async function projectPlan({ root, preset = 'developer', requestedConfig 
   }
   const instructions = [...await profileInstructions(profiles), ...await projectComponentInstructions(components)];
   const assets = await projectAssets(components, config);
+  const placements = await skillPlacements({ root: projectRoot, assets, home, sharedSkills, inventory });
   const actions = [
     action('planned', 'detect project profiles', profiles.join(', ')),
     action('planned', `manage ${join(projectRoot, 'AGENTS.md')}`, 'bounded Codex Kit marker block', { scope: 'project', reversibility: 'full' }),
@@ -83,8 +111,9 @@ export async function projectPlan({ root, preset = 'developer', requestedConfig 
   actions.push(action('recommended', 'use Graphify', detection.graphifyRecommended ? 'strongly recommended for this repository; adapter/build/hooks remain opt-in' : 'recommended for structural context; adapter/build/hooks remain opt-in'));
   if (detection.frameworkConflict) actions.push(action('conflict', 'Spring and Quarkus detected', 'confirm the intended framework before applying.'));
   for (const component of [...new Set(assets.map((asset) => asset.component).filter((id) => id !== 'graphify'))]) actions.push(action('planned', `provision ${component}`, 'portable project assets', { reversibility: 'full' }));
+  for (const item of placements) actions.push(action(item.state, `provision ${item.target}`, item.reason));
   actions.push(action(config.tools?.graphify?.install ? 'planned' : 'skipped', 'provision Graphify setup', config.tools?.graphify?.install ? 'copies the explicit setup adapter; build and hooks remain separate' : 'enable tools.graphify.install in project config to provision'));
-  return { status: detection.frameworkConflict ? 'conflict' : 'ok', project: await projectName(projectRoot), root: projectRoot, config, profiles, components, instructions, assets, graphifyRecommended: detection.graphifyRecommended, actions };
+  return { status: detection.frameworkConflict ? 'conflict' : 'ok', project: await projectName(projectRoot), root: projectRoot, config, profiles, components, instructions, assets, skillPlacements: placements, graphifyRecommended: detection.graphifyRecommended, actions };
 }
 
 export async function applyProject(plan, { assetComponents } = {}) {
@@ -109,10 +138,22 @@ export async function applyProject(plan, { assetComponents } = {}) {
       await writeTracked(transaction, configPath(plan.root), `${JSON.stringify(plan.config, null, 2)}\n`);
       const installedAssets = allowedComponents ? (previousState.assets ?? []).filter((asset) => !allowedComponents.has(asset.component)) : [];
       const assetActions = [];
+      const placements = new Map((plan.skillPlacements ?? []).map((item) => [item.target, item]));
       const assets = (plan.assets ?? await projectAssets(plan.components, plan.config)).filter((asset) => !allowedComponents || allowedComponents.has(asset.component));
       for (const asset of assets) {
         const source = join(kitRoot, asset.source);
         const destination = join(plan.root, asset.target);
+        const placement = placements.get(asset.target);
+        if (placement) {
+          if (placement.state === 'skipped' && (!exists(placement.entry) ||
+              await pathHash(dirname(placement.entry)) !== await pathHash(source))) {
+            throw new Error(`Canonical user skill changed since preview: ${asset.target}`);
+          }
+          const previous = previousAssets.get(asset.target);
+          if (previous && exists(destination)) installedAssets.push(previous);
+          // A matching user copy stops new mirrors; pre-existing copies require separate approval to remove.
+          continue;
+        }
         const sourceHash = await pathHash(source);
         if (exists(destination)) {
           const destinationHash = await pathHash(destination);
@@ -159,7 +200,7 @@ export async function applyProject(plan, { assetComponents } = {}) {
 
 export async function initProject(options) { const plan = await projectPlan(options); return options.execute ? applyProject(plan) : plan; }
 
-export async function modifyProject({ root, component, remove = false, execute = false }) {
+export async function modifyProject({ root, component, remove = false, execute = false, home }) {
   const projectRoot = await findProjectRoot(root);
   const { manifest } = await validateCatalog();
   if (!manifest.components[component] || !manifest.components[component].scope.includes('project')) throw new Error(`Unknown or non-project component: ${component}`);
@@ -173,7 +214,7 @@ export async function modifyProject({ root, component, remove = false, execute =
     config.tools.graphify ??= {};
     config.tools.graphify.install = false;
   }
-  const plan = await projectPlan({ root: projectRoot, preset: config.preset, requestedConfig: config });
+  const plan = await projectPlan({ root: projectRoot, preset: config.preset, requestedConfig: config, home });
   return execute ? applyProject(plan) : plan;
 }
 

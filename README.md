@@ -171,20 +171,44 @@ The skill is installed once in `~/.agents/skills/reverse-engineer-anything`; pri
 
 Updates require a reviewed change to `catalog/rea.lock.json` followed by the same preview/apply setup commands. Setup never uses `latest`, and normal MCP startup needs no package download. `rea status` reports file/ownership readiness; a live MCP call after reconnection is separate verification. See [REA installation](https://github.com/morluto/rea/blob/main/docs/installation.md) for upstream capabilities and [REA's license](https://github.com/morluto/rea/blob/main/LICENSE) for tool terms.
 
-## Optional dynamic model routing
+## Optional model routing
 
-Model routing is global and opt-in: it never changes a repository's configuration or your existing global default model. Enable the global policy and roles once, then inspect or refresh the role selections:
+Enable the global policy and native model overrides with `codex-kit setup --model-routing --yes`. The setup leaves the base session model to your user and project configuration. Use `codex-kit models status` to check installed roles and `codex-kit models refresh --yes` to update Kit-owned files from the local Codex catalog.
 
-```text
-codex-kit setup --model-routing --yes
-codex-kit models status              # read-only
-codex-kit models refresh --yes       # updates only Kit-owned role files
-codex --profile codex-kit-orchestrator
+| CLI session profile | Preferred model and effort | Use it for |
+| --- | --- | --- |
+| `codex --profile codex-kit-focused` | GPT-6 Luna, low | Extraction, short edits, log summaries, and straightforward checks |
+| `codex --profile codex-kit-visual` | GPT-6.1 Terra, medium | Visual QA, screenshots, and accessibility checks |
+| `codex --profile codex-kit-orchestrator` | GPT-6.2 Sol, medium | Everyday coding, debugging, research, and coordination |
+| `codex --profile codex-kit-deep` | GPT-6.2 Astra, high | Difficult multi-service debugging, architecture, and consequential decisions |
+
+The profiles use Standard speed. Use the Codex model picker or CLI `/model` to change models in an existing session. A trusted project config or CLI override can take precedence over the profile.
+
+When a workflow delegates, `codex_kit_support` and `codex_kit_mapper` prefer Luna, `codex_kit_worker` prefers Terra, `codex_kit_reviewer` prefers Sol, and `codex_kit_escalation` prefers Astra. Codex Kit checks its ordered fallbacks against the local catalog. If no candidate is listed, the role inherits. Installed skills and project workflows can select a named role regardless of the parent model. The parent model still comes from the client's selection and configuration. Keep routine tasks in the parent and delegate only work that merits a separate context.
+
+### Use Kit subagents in an existing chat
+
+Codex reads the native role names when it loads a chat. If you install a role while a chat is open, the prompt hook can run immediately while the spawn tool still has its earlier role list. The global Kit policy lets an authorized delegation use the installed role instructions, model and reasoning effort through a compatible child when those settings can be honored. The parent reports the actual agent type.
+
+To use the exact native name, finish the active turn, leave the chat until Codex unloads it, then reopen the **same chat**. App Server unloads an idle chat after its last subscriber disconnects (60 seconds by default). Reopening it before unload can reuse the old list. An idle session can also be resumed in a fresh terminal with `codex resume <SESSION_ID>`. [App Server thread lifecycle](https://learn.chatgpt.com/docs/app-server#unsubscribe-from-a-loaded-thread)
+
+To verify routing, send `Summarize this log using one support subagent: INFO startup completed. WARN cache missed.` Inspect the child's actual agent type and model. A hook notification by itself only confirms that the hook ran.
+
+### Route prompts automatically
+
+Run `codex-kit models hook` to preview the global hook or `codex-kit models hook --yes` to add it to `$CODEX_HOME/hooks.json`. Review **Applying Codex Kit model routing** under **Settings > Hooks** in Codex desktop or `/hooks` in the CLI. The local `UserPromptSubmit` hook gives Codex a short delegation hint for a clear focused, visual, or deep request, or suggests Plan, Goal, scheduling, or direct work on a high-confidence workflow match. It stays quiet on typical prompts and honors Plan mode. Add “no workflow tips” to suppress mode coaching on an individual prompt. On a workflow match, Codex is instructed to ask whether to adopt the suggestion or proceed as requested, then end the turn without tools or work until you answer. This is a conversational pause, not a rejected prompt or a permission block. The script uses the submitted prompt and mode, returns fixed guidance, and performs no model call or logging. It does not change modes, launch agents, or schedule work. A script update requires reviewing the changed hook again. Existing chats keep their selected parent model. Use the same hook settings to disable it.
+
+To select the parent model automatically for the first prompt of a new terminal session, use the launcher after refreshing the profiles:
+
+```sh
+codex-kit models refresh --yes
+codex-kit models run --dry-run -- "Summarize the test logs"
+codex-kit models run -- "Compare these screenshots for layout regressions"
 ```
 
-At refresh time, Codex Kit reads `codex debug models`, selects the first available candidate in each tier, and writes only its namespaced `codex_kit_*` agents. The main profile prefers `gpt-5.6-sol`, then GPT-5.5 and GPT-5.4; mapper, worker, and reviewer roles prefer Terra; the support role prefers Luna. Missing candidates produce an inheriting role rather than a failed setup. Refresh after model availability changes.
+The launcher uses the same local rules. Ambiguous requests fall back to the orchestrator profile. Follow-up prompts use the model selected in that session. Inspect the route with `--dry-run` before launching when the task type is unclear.
 
-The four roles are optional accelerators: `codex_kit_mapper` for read-only context mapping, `codex_kit_worker` for isolated implementation slices, `codex_kit_reviewer` for validation, and `codex_kit_support` for logs and documentation checks. Workflow skills fall back to ordinary bounded Codex subagents when a role is unavailable. Ruflo remains a separate provider and coordination system; its model aliases never control native Codex agents.
+See [Codex hooks](https://learn.chatgpt.com/docs/hooks#userpromptsubmit), [Codex token rates](https://learn.chatgpt.com/docs/pricing#token-rates), [API pricing](https://developers.openai.com/api/docs/pricing), and [native subagent configuration](https://learn.chatgpt.com/docs/agent-configuration/subagents).
 
 ## Profiles and generated guidance
 
@@ -219,6 +243,8 @@ From the Kit checkout, measure the bundled catalog with `node scripts/skill-inve
 `$humanizer` is the reviewed [upstream Humanizer](https://github.com/blader/humanizer) revision [`b48c832f0f809c1b5658edbb838c2521b72f2413`](https://github.com/blader/humanizer/commit/b48c832f0f809c1b5658edbb838c2521b72f2413), version 4.0.0, under MIT. Its output remains a draft: review factual, technical, commercial, legal, cited, and deliberately exact wording before publishing.
 
 After optional content setup, the provider-specific `$higgsfield-*` skills are callable explicitly, covering generation, Soul identity training, product photoshoots, brand kits, marketplace cards, websites, faceless videos, the legacy video-explainer entry, and YouTube thumbnails. The reviewed [Higgsfield bundle](https://github.com/higgsfield-ai/skills) is pinned to [`27000402070db19d958789d05b3b52b6f4718d7c`](https://github.com/higgsfield-ai/skills/commit/27000402070db19d958789d05b3b52b6f4718d7c), version 0.14.0, under MIT. Kit neither installs its CLI nor authenticates an account, and reports a missing CLI instead of running its mutable remote bootstrap. Provider jobs and state-changing actions always require an explicit user request.
+
+`$higgsfield-creative-director` adds original creative direction for cinematic, illustrated, commercial, and industry-specific content, including presenter and image-to-video pipelines. It uses the connected Higgsfield plugin first, discovers current model schemas and prices, reviews a key image or short proof when useful, and requires approval of each exact quoted generation batch. Prompt-only requests stop at the plan. It tracks returned job/media IDs for recovery and respects project-specific operator gates. The [skill and grouped references](workflow-skills/higgsfield-creative-director/SKILL.md) include an [upstream capability assessment](workflow-skills/higgsfield-creative-director/references/upstream-map.md); they record the inspected source revision and its lack of a declared license. The creative guidance is original and uses the existing provider tools.
 
 The seven UI/UX Pro Max specialists (`$ui-ux-pro-max`, `$ui-styling`, `$design`, `$design-system`, `$brand`, `$banner-design`, and `$slides`) remain explicit calls. Their offline Python-standard-library search data is pinned to [nextlevelbuilder/ui-ux-pro-max-skill](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill) revision [`6ae86f61f520d6ca229d2f40e070410638c908c5`](https://github.com/nextlevelbuilder/ui-ux-pro-max-skill/commit/6ae86f61f520d6ca229d2f40e070410638c908c5), under MIT; font-license sources and full provenance remain recorded in `workflow-skills/DESIGN-ENGINEERING-UPSTREAM.md`.
 

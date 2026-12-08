@@ -204,8 +204,9 @@ export async function modelRoutingStatus({ home = codexHome(), catalog = undefin
     }
     const state = owned.get(asset.target);
     const currentHash = await pathHash(path);
-    if (state?.hash === currentHash) actions.push(action('unchanged', `model role ${asset.id}`, asset.model ? `${asset.model}${asset.effort ? ` (${asset.effort})` : ''}` : 'inherits current Codex model'));
-    else actions.push(action('warning', `model role ${asset.id}`, 'user-managed or modified'));
+    if (state?.hash !== currentHash) actions.push(action('warning', `model role ${asset.id}`, 'user-managed or modified'));
+    else if (asset.hash !== currentHash) actions.push(action('warning', `model role ${asset.id}`, 'installed role differs from the current catalog selection or template; refresh to update'));
+    else actions.push(action('unchanged', `model role ${asset.id}`, asset.model ? `${asset.model}${asset.effort ? ` (${asset.effort})` : ''}` : 'inherits current Codex model'));
   }
   return { status: actions.some((item) => item.state === 'warning') ? 'partial' : 'ok', home, models: plan.models, actions };
 }

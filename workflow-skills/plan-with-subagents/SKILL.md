@@ -1,6 +1,6 @@
 ---
 name: plan-with-subagents
-description: Use when planning a non-trivial implementation, refactor, migration, architecture change, risky bug fix, or multi-file code change before editing code.
+description: "Produce a read-only plan for a non-trivial multi-file change by resolving independent questions. Not for applying a plan or a trivial edit."
 ---
 
 # Plan With Subagents
@@ -13,14 +13,14 @@ Use Ponytail to minimize proposed scope and prefer existing, standard-library, o
 
 ## Delegation
 
-For non-trivial work, spawn only the read-only planning subagents that can investigate independent questions:
+For non-trivial work, delegate only questions whose answers can change the plan independently:
 
-- `planner_explorer`
-- `risk_checker`
-- `test_planner`
-- `implementation_scout`
+- `codex_kit_mapper`: locate relevant code paths, contracts, tests, and project constraints.
+- `codex_kit_support`: answer a bounded factual question from existing evidence.
+- `codex_kit_reviewer`: review a specific plan or option for correctness, risk, or missing checks.
+- `codex_kit_escalation`: compare remaining hypotheses only when a consequential decision is still unresolved.
 
-When Codex Kit model routing is installed, use `codex_kit_mapper` for repository mapping and `codex_kit_support` for independent risk, test, or option research. If either role is unavailable, use the named role above or one ordinary bounded read-only subagent; never block planning on a model name.
+If a named role is unavailable, assign the same bounded responsibility to a general read-only subagent or keep it in the parent. The parent chooses the implementation shape and plans validation.
 
 Skip delegation for trivial and small targeted changes when a direct plan is cheaper and equally reliable. Use one delegation level only: planning subagents must not spawn children.
 

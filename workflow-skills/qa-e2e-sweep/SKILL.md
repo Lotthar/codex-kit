@@ -1,6 +1,6 @@
 ---
 name: qa-e2e-sweep
-description: Run evidence-based local QA for applications across UI, browser flows, APIs, databases, auth, permissions, integrations, accessibility, responsive states, and edge cases. Use when asked to QA, test, audit, verify, smoke-test, or perform an end-to-end sweep. Produce actionable findings; do not fix product code unless explicitly asked.
+description: "Run an approved local or test QA sweep across multiple surfaces and report evidence. Not for one smoke check, setup, fixes, or production."
 ---
 
 # QA E2E Sweep
@@ -39,7 +39,15 @@ For a broad sweep with three or more independent surfaces, use one level of boun
 - Use only one visual browser operator per app instance; parallelize read-only mapping, CLI tests, APIs, databases, and log analysis.
 - Wait for all relevant evidence, then dedupe and normalize it in the parent.
 
-When Codex Kit model routing is installed, use `codex_kit_mapper` for stack discovery, `codex_kit_support` for independent evidence slices, and `codex_kit_reviewer` to review the final finding set. Fall back to ordinary bounded roles when a Kit role is unavailable.
+When Codex Kit model routing is installed, use `codex_kit_mapper` for stack discovery, `codex_kit_support` for logs and check results, and `codex_kit_reviewer` to review the final finding set. Use `validation_runner` for an isolated local check when needed. Assign each specialist one distinct surface:
+
+- `qa_ui_e2e`: functional user journeys; defer contrast, focus, and responsive layout to `qa_accessibility_visual`.
+- `qa_accessibility_visual`: keyboard, focus, labels, contrast, and specified viewport layout; do not rerun functional journeys.
+- `qa_api_backend`: response contracts, errors, and idempotence; hand access-denial coverage to `qa_security_negative`.
+- `qa_db_integrity`: persistence, constraints, and rollback in disposable data fixtures; do not exercise other surfaces.
+- `qa_security_negative`: check expected permission denials with owner-approved local or test accounts and fixtures. Do not develop or reproduce exploits, probe production, or widen access.
+
+Do not spawn a second reporting agent; the parent deduplicates the result. If a named specialist is missing, use a general read-only assignment or report the gap.
 
 ## Tool choice
 
@@ -48,6 +56,8 @@ When Codex Kit model routing is installed, use `codex_kit_mapper` for stack disc
 - Use interactive browser control for exploratory verification, accessibility snapshots, console errors, and network failures.
 - Use existing API clients, fixtures, ORM helpers, and test database tools before inventing scripts.
 - If the app cannot run, continue with static discovery and a blocked test plan; never imply runtime coverage.
+
+Use the [test matrix](references/test-matrix.md) and [report template](references/report-format.md) only as needed.
 
 ## Finding quality
 

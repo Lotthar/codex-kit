@@ -1,6 +1,6 @@
 ---
 name: ruflo-orchestration
-description: Coordinate complex work through Ruflo MCP. Use when a task has three or more dependent workstreams or phases, spans multiple services or repositories with cross-boundary coordination, needs durable cross-task memory, involves a long-running architecture, migration, or debugging effort, or explicitly requests Ruflo or swarm orchestration. Do not use for small targeted changes, simple questions, short linear tasks, formatting, or ordinary test execution.
+description: "Track dependencies and handoffs that must persist across multiple workstreams or sessions. Not for routine planning or debugging."
 ---
 
 # Ruflo Orchestration

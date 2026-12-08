@@ -4,7 +4,7 @@ import { readFile } from 'node:fs/promises';
 import { dirname, isAbsolute, join, resolve } from 'node:path';
 import { action } from './util.mjs';
 
-export function runtimeSkillInventory({ root = process.cwd(), home, spawnProcess = spawn, timeoutMs = 30_000 } = {}) {
+export function runtimeSkillInventory({ root = process.cwd(), home, spawnProcess = spawn, timeoutMs = 30_000, includePlugins = true } = {}) {
   root = resolve(root);
   return new Promise((resolveInventory, reject) => {
     const child = spawnProcess('codex', ['app-server', '--stdio'], {
@@ -47,7 +47,8 @@ export function runtimeSkillInventory({ root = process.cwd(), home, spawnProcess
       if (message.id === 1) {
         send({ method: 'initialized', params: {} });
         // Initialize plugin auth/catalog state before skills/list; the bare skills endpoint omits remote roots.
-        send({ id: 2, method: 'plugin/installed', params: { cwds: [root] } });
+        if (includePlugins) send({ id: 2, method: 'plugin/installed', params: { cwds: [root] } });
+        else send({ id: 3, method: 'skills/list', params: { cwds: [root], forceReload: true } });
       } else if (message.id === 2) {
         if (!Array.isArray(message.result?.marketplaceLoadErrors)) return finish(new Error('Codex returned an invalid plugin inventory.'));
         pluginErrors = message.result.marketplaceLoadErrors;

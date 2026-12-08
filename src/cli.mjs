@@ -1,11 +1,14 @@
 import { parseArgs } from 'node:util';
 import { contentSetup, contentStatus } from './content.mjs';
 import { contentTools } from './content-tools.mjs';
-import { join } from 'node:path';
+import { join, resolve } from 'node:path';
+import spawn from 'cross-spawn';
 import { isatty } from 'node:tty';
 import { createInterface } from 'node:readline/promises';
 import { stdin, stdout } from 'node:process';
-import { action, atomicWrite, print, readJson } from './util.mjs';
+import { action, atomicWrite, exists, print, readJson } from './util.mjs';
+import { promptRoute } from './prompt-routing.mjs';
+import { installModelHook } from './model-hook.mjs';
 import { applyGlobal, applyModelRoutingPlan, checkUpdates, codexHome, globalPlan, modelRoutingPlan, modelRoutingStatus, safeExport, setAllowlistedConfig } from './global.mjs';
 import { applyProject, doctor, findProjectRoot, modifyProject, projectDiff, projectPlan, projectStatus, rollbackProject } from './project.mjs';
 import { enrich, sanitizedInventory } from './enrichment.mjs';
@@ -25,7 +28,8 @@ const help = `Codex Kit — reproducible Codex setup
 Usage:
   codex-kit wizard
   codex-kit setup [--preset NAME] [--model-routing] [--on-demand-skills] [--obsidian] [--memories] [--yes] [--allow-network]
-  codex-kit models status|refresh [--home PATH] [--yes]
+  codex-kit models status|refresh|hook [--home PATH] [--yes]
+  codex-kit models run [--home PATH] [--dry-run] -- "PROMPT"
   codex-kit content setup|status|upgrade [--source PATH] [--ref COMMIT] [--with-tools] [--home PATH] [--yes]
   codex-kit rea setup|status|remove [--home PATH] [--yes] [--allow-network] [--json]
   codex-kit brain configure --vault NAME [--home PATH] [--yes]
@@ -55,8 +59,7 @@ Usage:
 Mutations preview by default. --yes applies; --dry-run always previews; --json never prompts.`;
 
 const optionSpec = {
-  ref: { type: 'string' }, 'with-tools': { type: 'boolean' },
-  'on-demand-skills': { type: 'boolean' }, all: { type: 'boolean' }, scope: { type: 'string' }, project: { type: 'string' }, name: { type: 'string' }, topics: { type: 'string' }, inclusion: { type: 'string' }, 'external-id': { type: 'string' }, path: { type: 'string' }, 'expected-hash': { type: 'string' }, resume: { type: 'string' },
+  ref: { type: 'string' }, 'with-tools': { type: 'boolean' }, 'on-demand-skills': { type: 'boolean' }, all: { type: 'boolean' }, scope: { type: 'string' }, project: { type: 'string' }, name: { type: 'string' }, topics: { type: 'string' }, inclusion: { type: 'string' }, 'external-id': { type: 'string' }, path: { type: 'string' }, 'expected-hash': { type: 'string' }, resume: { type: 'string' },
   yes: { type: 'boolean' }, 'dry-run': { type: 'boolean' }, json: { type: 'boolean' }, help: { type: 'boolean' }, check: { type: 'boolean' }, 'include-content': { type: 'boolean' }, 'allow-network': { type: 'boolean' }, 'model-routing': { type: 'boolean' }, memories: { type: 'boolean' }, obsidian: { type: 'boolean' }, 'cross-project': { type: 'boolean' }, enrich: { type: 'boolean' }, global: { type: 'boolean' }, preset: { type: 'string' }, home: { type: 'string' }, root: { type: 'string' }, source: { type: 'string' }, output: { type: 'string' }, transaction: { type: 'string' }, value: { type: 'string' }, vault: { type: 'string' }, query: { type: 'string' }, kind: { type: 'string' }, title: { type: 'string' }, summary: { type: 'string' }, details: { type: 'string' }, supersedes: { type: 'string' }, to: { type: 'string' }
 };
 
@@ -168,6 +171,23 @@ export async function main(argv = process.argv.slice(2)) {
       if (subcommand === 'status') result = await reaStatus(options);
       else if (subcommand === 'setup') result = await setupRea({ ...options, execute: shouldApply, allowNetwork: Boolean(values['allow-network']) });
       else result = await removeRea({ ...options, execute: shouldApply });
+    } else if (command === 'models' && subcommand === 'hook') {
+      result = await installModelHook({ home: values.home || codexHome(), execute: shouldApply });
+    } else if (command === 'models' && subcommand === 'run') {
+      const prompt = positionals.slice(2).join(' ');
+      if (!prompt.trim()) throw new Error('Use: codex-kit models run -- "Your prompt"');
+      const home = resolve(values.home || codexHome());
+      const profile = `codex-kit-${promptRoute(prompt)}`;
+      const installed = exists(join(home, `${profile}.config.toml`));
+      if (values['dry-run']) {
+        result = { status: 'ok', profile, installed, actions: [action('planned', 'select Codex profile', profile)] };
+      } else {
+        if (values.json) throw new Error('Use --dry-run with --json to preview the route.');
+        if (!installed) throw new Error('Profile is unavailable. Run codex-kit models refresh --yes for this Codex home.');
+        const launched = spawn.sync('codex', ['--profile', profile, '--', prompt], { stdio: 'inherit', env: { ...process.env, CODEX_HOME: home } });
+        if (launched.error) throw launched.error;
+        return launched.status ?? 1;
+      }
     } else if (command === 'models' && ['status', 'plan', 'refresh', 'apply'].includes(subcommand)) {
       if (subcommand === 'status') result = await modelRoutingStatus({ home: values.home || codexHome() });
       else {
@@ -255,13 +275,13 @@ export async function main(argv = process.argv.slice(2)) {
     } else if (command === 'project' && subcommand === 'status') result = await projectStatus(values.root || process.cwd());
     else if (command === 'component' && ['add', 'remove'].includes(subcommand)) {
       if (!value) throw new Error(`Component ID is required: codex-kit component ${subcommand} ID`);
-      result = await modifyProject({ root: values.root || process.cwd(), component: value, remove: subcommand === 'remove', execute: shouldApply });
+      result = await modifyProject({ root: values.root || process.cwd(), component: value, remove: subcommand === 'remove', execute: shouldApply, home: values.home || codexHome() });
     } else if (command === 'component' && subcommand === 'list') {
       const plan = await projectPlan({ root: values.root || process.cwd(), preset: values.preset || 'developer' });
       result = { status: 'ok', components: plan.components, actions: plan.components.map((id) => action('unchanged', 'selected component', id)) };
     } else if (command === 'add' || command === 'remove') {
       if (!subcommand) throw new Error(`Component ID is required: codex-kit ${command} ID`);
-      result = await modifyProject({ root: values.root || process.cwd(), component: subcommand, remove: command === 'remove', execute: shouldApply });
+      result = await modifyProject({ root: values.root || process.cwd(), component: subcommand, remove: command === 'remove', execute: shouldApply, home: values.home || codexHome() });
     } else if (command === 'skill' && subcommand === 'search') {
       result = await searchSkills({ query: values.query, name: values.name, root: values.root || process.cwd(), home: values.home || codexHome() });
     } else if (command === 'skill' && subcommand === 'import') {

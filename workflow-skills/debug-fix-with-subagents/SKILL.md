@@ -1,6 +1,6 @@
 ---
 name: debug-fix-with-subagents
-description: Use for debugging, bug fixing, failing tests, regressions, crashes, exceptions, flaky behavior, CI failures, incorrect behavior, and production issue diagnosis. Uses focused subagents for parallel evidence gathering and returns results to the main agent for final synthesis and patching.
+description: "Investigate a reproducible complex failure with independent evidence, then fix it only if requested. Not for trivial fixes or read-only audit reporting."
 ---
 
 # Debug and fix with subagents
@@ -13,7 +13,7 @@ Rely on Ponytail for the root-cause-first, smallest-correct-patch decision after
 
 ## Model orchestration
 
-Let Codex choose available models by default. Prefer faster, lower-cost agents for triage, reproduction, log analysis, test design, and bounded code mapping. Reserve the strongest available reasoning for disputed root causes, security or data-loss risk, fix selection, and final synthesis. Do not make completion depend on a model name that may be unavailable to the current account.
+Keep the session's selected model for coordination. Use lower-cost roles for bounded mapping and factual evidence. When a disputed root cause or consequential risk could change the fix, use `codex_kit_escalation` for one bounded second opinion if available.
 
 ## Core rule
 
@@ -36,24 +36,17 @@ Do not ask clarifying questions unless the task is impossible to start. Make a b
 
 ### Phase 2 — Parallel investigation
 
-For non-trivial bugs, spawn subagents in parallel and wait for their results before deciding the fix.
+Default to the parent. For a tricky bug, a mapper and validator can run in parallel only when the mapper can trace the suspected code and the validator can reproduce the symptom from the information already available. If one needs the other’s result first, sequence the checks or do them directly. Wait for relevant evidence before choosing a fix. Use one delegation level only: subagents must not spawn children, edit files, or create a competing investigation tree.
 
-Skip delegation for a trivial, already-reproduced issue with one obvious local cause. Use one delegation level only: subagents must not spawn children, edit files, or create a competing investigation tree.
+Choose only the roles that answer distinct questions:
 
-Use this default delegation:
+- `codex_kit_mapper` maps symptoms to files, callers, and nearest tests.
+- `codex_kit_support` extracts evidence from existing logs or results; it does not execute checks.
+- `validation_runner` safely reproduces the failure or checks the patch locally, reporting exact commands and outcomes.
+- `codex_kit_escalation` compares remaining hypotheses only if the initial evidence does not resolve a consequential decision.
+- `codex_kit_reviewer` reviews the completed patch when an independent review could catch a real regression.
 
-- Spawn `debug_triage` to map symptoms, relevant files, and initial hypotheses.
-- Spawn `failure_log_analyzer` when logs, stack traces, CI output, or test output are present.
-- Spawn `repro_runner` when the bug can plausibly be reproduced by tests, scripts, CLI commands, or local app commands.
-- Spawn `root_cause_scout` after initial context is available to evaluate causal hypotheses.
-
-Optional delegation:
-
-- Spawn `fix_candidate_designer` when there are multiple plausible fix shapes.
-- Spawn `regression_test_designer` before editing or immediately after choosing a fix strategy.
-- Spawn `patch_reviewer` after the patch and targeted validation are complete.
-
-When Codex Kit model routing is installed, prefer `codex_kit_mapper` for code/symptom mapping, `codex_kit_support` for logs and reproduction evidence, and `codex_kit_reviewer` for patch review. If a Kit role is unavailable, use the named role above or an ordinary bounded subagent with the same responsibility.
+The parent chooses the fix and regression strategy. If a role is unavailable, handle the question directly or use one general subagent with the same bounded scope.
 
 Each subagent must receive a bounded evidence question and return concise structured findings. Do not paste raw full logs into the main thread unless they are short and decisive.
 
@@ -100,7 +93,7 @@ If validation cannot run, state exactly why and what command the user should run
 
 ### Phase 6 — Patch review
 
-For non-trivial patches, spawn `patch_reviewer` after implementation and validation. Ask it to review the diff for correctness, incomplete fixes, missing tests, regressions, and unrelated changes.
+Review the final diff yourself. Add `codex_kit_reviewer` after validation only when independent review could catch a consequential regression. Ask for concrete findings about correctness, missing tests, or scope.
 
 The parent/main thread decides whether to make follow-up edits based on the review.
 

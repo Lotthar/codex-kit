@@ -25,6 +25,10 @@ export async function validateCatalog() {
       if (!component.source || win32.isAbsolute(component.source) || source === root || !isWithin(root, source) || !exists(source)) throw new Error(`Component ${id} has an invalid policy source.`);
     }
     for (const asset of component.assets ?? []) {
+      if (asset.preferUserSkill !== undefined &&
+          (!['shared', 'codex'].includes(asset.preferUserSkill) || !/^\.agents\/skills\/[a-z0-9-]+$/.test(asset.target ?? ''))) {
+        throw new Error(`Component ${id} declares an invalid user-skill preference.`);
+      }
       const source = resolve(root, asset.source ?? '');
       if (!asset.source || win32.isAbsolute(asset.source) || source === root || !isWithin(root, source) || !exists(source)) throw new Error(`Component ${id} has an invalid asset source.`);
       if (!asset.target || isAbsolute(asset.target) || win32.isAbsolute(asset.target) || asset.target.split(/[\\/]/).includes('..')) throw new Error(`Component ${id} asset target must stay inside the project.`);

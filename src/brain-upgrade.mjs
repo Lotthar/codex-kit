@@ -35,8 +35,8 @@ async function selectedGlobal(home) {
   return [...new Set([...(selected.length ? selected : ['base-policy']), 'obsidian-brain'])];
 }
 
-async function projectUpgradePlan(entry) {
-  let plan = await projectPlan({ root: entry.root, preset: 'minimal' });
+async function projectUpgradePlan(entry, home) {
+  let plan = await projectPlan({ root: entry.root, preset: 'minimal', home });
   if (plan.config.components?.exclude?.includes('obsidian-brain')) throw new Error('Brain is explicitly excluded by this repository; resolve the exclusion before upgrading.');
   const existing = plan.config.tools?.obsidian?.projectKey;
   if (existing && existing !== entry.key) throw new Error('Registered and configured Brain keys disagree.');
@@ -44,7 +44,7 @@ async function projectUpgradePlan(entry) {
   config.components.include = [...new Set([...(config.components.include ?? []), 'obsidian-brain'])];
   config.tools ??= {};
   config.tools.obsidian = { ...config.tools.obsidian, projectKey: entry.key };
-  return projectPlan({ root: entry.root, requestedConfig: config });
+  return projectPlan({ root: entry.root, requestedConfig: config, home });
 }
 
 export async function brainUpgradePlan({ home }) {
@@ -55,7 +55,7 @@ export async function brainUpgradePlan({ home }) {
     try {
       if (entry.root && !exists(entry.root)) throw new Error('Registered directory is unavailable.');
       if (target.scope === 'project') {
-        await projectUpgradePlan(entry);
+        await projectUpgradePlan(entry, home);
         target.fingerprint = await fingerprint(entry.root, 'project');
       }
     } catch (error) { target.error = error.message; }
@@ -121,7 +121,7 @@ export async function upgradeAll({ home, execute = false, resume, expectedHash, 
         } else if (target.scope === 'project') {
           if (target.state === 'pending' && await fingerprint(target.root, 'project') !== target.fingerprint) throw new Error('Project inputs changed since preview.');
           target.state = 'applying'; await save();
-          result = await (operations.applyProject || applyProject)(await projectUpgradePlan(target.project), { assetComponents: ['obsidian-brain'] });
+          result = await (operations.applyProject || applyProject)(await projectUpgradePlan(target.project, home), { assetComponents: ['obsidian-brain'] });
           if (result.status === 'ok' && !operations.applyProject) result = await finishProjectSetup({ home, result, execute: true, runner, reconcile: false });
         } else {
           result = await (operations.brainInit || brainInit)({ home, projectKey: target.id, execute: true, runner });

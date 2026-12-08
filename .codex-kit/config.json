@@ -15,7 +15,8 @@
       "graphify",
       "promptx",
       "clean-code",
-      "obsidian-brain"
+      "obsidian-brain",
+      "workflow-skills"
     ],
     "exclude": []
   },
@@ -24,7 +25,7 @@
   },
   "tools": {
     "graphify": {
-      "install": false,
+      "install": true,
       "build": false,
       "hooks": false
     },

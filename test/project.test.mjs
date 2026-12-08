@@ -133,3 +133,59 @@ test('empty repository previews a pending brain namespace and allocates it once 
   const refreshed = await projectPlan({ root, preset: 'personal' });
   assert.equal(refreshed.config.tools.obsidian.projectKey, applied.config.tools.obsidian.projectKey);
 });
+
+test('project setup prefers a verified enabled user skill without deleting existing copies', async () => {
+  const root = await fixture();
+  const sharedSkills = await mkdtemp(join(tmpdir(), 'codex-kit-shared-'));
+  const home = await mkdtemp(join(tmpdir(), 'codex-kit-home-'));
+  const portable = { root, sharedSkills, home };
+  const plan = await projectPlan(portable);
+  const asset = plan.assets.find(({ target }) => target === '.agents/skills/plan-with-subagents');
+  const local = join(root, asset.target, 'SKILL.md');
+  const user = join(sharedSkills, 'plan-with-subagents');
+  const entry = join(user, 'SKILL.md');
+  const { cp, stat, access, rm } = await import('node:fs/promises');
+  await applyProject(plan);
+  await cp(new URL('../workflow-skills/plan-with-subagents/', import.meta.url), user, { recursive: true });
+  const scope = { ...portable, inventory: async () => ({ skills: [
+    { name: 'plan-with-subagents', path: entry, scope: 'user', enabled: true }
+  ], errors: [] }) };
+  const preferred = await projectPlan(scope);
+  assert.equal(preferred.skillPlacements.find(({ target }) => target === asset.target).state, 'skipped');
+  const old = await readFile(local, 'utf8');
+  await applyProject(preferred);
+  assert.equal(await readFile(local, 'utf8'), old);
+  const receipt = JSON.parse(await readFile(join(root, '.codex-kit', 'state.json'), 'utf8'));
+  assert.ok(receipt.assets.some(({ target }) => target === asset.target));
+  // Model an approved removal inside this disposable test fixture, then refresh.
+  await rm(join(root, asset.target), { recursive: true });
+  await applyProject(await projectPlan(scope));
+  await assert.rejects(stat(local), /ENOENT/);
+  const current = await projectPlan(scope);
+  await writeFile(entry, '# User customization\n');
+  await assert.rejects(() => applyProject(current), /Canonical user skill changed since preview/);
+  const drifted = await projectPlan(scope);
+  assert.equal(drifted.skillPlacements.find(({ target }) => target === asset.target).state, 'warning');
+  await applyProject(drifted);
+  await assert.rejects(access(local), /ENOENT/);
+  const disabled = await projectPlan({ ...scope, inventory: async () => ({ skills: [
+    { name: 'plan-with-subagents', path: entry, scope: 'user', enabled: false }
+  ], errors: [] }) });
+  assert.equal(disabled.skillPlacements.some(({ target }) => target === asset.target), false);
+  await applyProject(disabled);
+  assert.match(await readFile(local, 'utf8'), /name: plan-with-subagents/);
+});
+
+test('unavailable native discovery does not add or erase a candidate mirror', async () => {
+  const root = await fixture();
+  const sharedSkills = await mkdtemp(join(tmpdir(), 'codex-kit-shared-'));
+  const home = await mkdtemp(join(tmpdir(), 'codex-kit-home-'));
+  const dir = join(sharedSkills, 'plan-with-subagents');
+  await mkdir(dir);
+  await writeFile(join(dir, 'SKILL.md'), '# Existing user copy\n');
+  const plan = await projectPlan({ root, sharedSkills, home,
+    inventory: async () => { throw new Error('Native inventory unavailable.'); } });
+  assert.equal(plan.skillPlacements.find(({ target }) => target.endsWith('/plan-with-subagents')).state, 'warning');
+  await applyProject(plan);
+  await assert.rejects(readFile(join(root, '.agents/skills/plan-with-subagents/SKILL.md')), /ENOENT/);
+});

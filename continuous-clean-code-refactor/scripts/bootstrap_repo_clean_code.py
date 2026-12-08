@@ -89,8 +89,6 @@ def default_state(repo_root: Path) -> dict:
         "remaining_focus_areas": [],
         "blocked_items": [],
         "baseline_failures": [],
-        "max_stop_continuations": 8,
-        "stop_continuations_used": 0,
         "final_verification_passed": False,
     }
 

@@ -3,12 +3,22 @@ import { join } from 'node:path';
 
 export const modelRoutingStatePath = (home) => join(home, '.codex-kit', 'model-routing.json');
 
+const sol = ['gpt-6.2-sol', 'gpt-6.1-sol', 'gpt-6-sol', 'gpt-5.6-sol', 'gpt-5.5', 'gpt-5.4'];
+const terra = ['gpt-6.1-terra', 'gpt-5.6-terra', ...sol];
+const luna = ['gpt-6-luna', 'gpt-5.6-luna', 'gpt-5.4-mini', ...terra];
+const astra = ['gpt-6.2-astra', 'gpt-6-astra', ...sol];
+
 const roles = [
-  { id: 'orchestrator', target: 'codex-kit-orchestrator.config.toml', candidates: ['gpt-5.6-sol', 'gpt-5.5', 'gpt-5.4'], effort: 'high' },
-  { id: 'mapper', target: 'agents/codex_kit_mapper.toml', candidates: ['gpt-5.6-terra', 'gpt-5.5', 'gpt-5.4'], effort: 'medium', sandbox: 'read-only', description: 'Maps bounded repository context and returns concise evidence.' },
-  { id: 'worker', target: 'agents/codex_kit_worker.toml', candidates: ['gpt-5.6-terra', 'gpt-5.5', 'gpt-5.4'], effort: 'medium', sandbox: 'workspace-write', description: 'Implements one bounded, parent-owned code or test slice.' },
-  { id: 'reviewer', target: 'agents/codex_kit_reviewer.toml', candidates: ['gpt-5.6-terra', 'gpt-5.5', 'gpt-5.4'], effort: 'high', sandbox: 'read-only', description: 'Reviews a focused diff for correctness, risk, and missing validation.' },
-  { id: 'support', target: 'agents/codex_kit_support.toml', candidates: ['gpt-5.6-luna', 'gpt-5.4', 'gpt-5.5'], effort: 'low', sandbox: 'read-only', description: 'Performs bounded evidence gathering, log analysis, or documentation checks.' }
+  { id: 'orchestrator', target: 'codex-kit-orchestrator.config.toml', candidates: sol, effort: 'medium' },
+  { id: 'focused', target: 'codex-kit-focused.config.toml', candidates: luna, effort: 'low' },
+  { id: 'visual', target: 'codex-kit-visual.config.toml', candidates: terra, effort: 'medium' },
+  { id: 'deep', target: 'codex-kit-deep.config.toml', candidates: astra, effort: 'high' },
+  { id: 'mapper', target: 'agents/codex_kit_mapper.toml', candidates: luna, effort: 'medium', sandbox: 'read-only', description: 'Maps one code path before a change and returns the smallest useful file, symbol, and test map.' },
+  { id: 'worker', target: 'agents/codex_kit_worker.toml', candidates: terra, effort: 'medium', sandbox: 'workspace-write', description: 'Implements and tests one approved, non-overlapping slice in explicitly owned files.' },
+  { id: 'reviewer', target: 'agents/codex_kit_reviewer.toml', candidates: sol, effort: 'medium', sandbox: 'read-only', description: 'Reviews a named plan or diff and returns evidence-backed findings without editing.' },
+  { id: 'support', target: 'agents/codex_kit_support.toml', candidates: luna, effort: 'low', sandbox: 'read-only', description: 'Answers one factual question from existing logs, documents, or test results without running checks.' },
+  { id: 'escalation', target: 'agents/codex_kit_escalation.toml', candidates: astra, effort: 'high', sandbox: 'read-only', description: 'Compares remaining hypotheses for one consequential decision after the initial investigation.' },
+  { id: 'validation', name: 'validation_runner', target: 'agents/validation_runner.toml', candidates: luna, effort: 'low', sandbox: 'read-only', description: 'Runs one safe local reproduction or acceptance check and reports command, exit status, and evidence.' }
 ];
 
 const quote = (value) => JSON.stringify(value);
@@ -18,7 +28,7 @@ export function parseModelCatalog(output) {
   try {
     const parsed = JSON.parse(String(output).slice(String(output).indexOf('{')));
     if (!Array.isArray(parsed.models)) throw new Error('missing models');
-    return parsed.models.filter((model) => typeof model?.slug === 'string' && model.visibility !== 'hidden');
+    return parsed.models.filter((model) => typeof model?.slug === 'string' && !['hide', 'hidden'].includes(model.visibility));
   } catch { return null; }
 }
 
@@ -30,15 +40,36 @@ function select(role, catalog) {
   return { model: model.slug, effort: supported.has(role.effort) ? role.effort : null, source: 'catalog' };
 }
 
+const roleBoundaries = {
+  mapper: 'Return relevant files and symbols, the nearest test, constraints, and one open assumption. Do not patch, widen the search unnecessarily, or repeat the parent’s discovery.',
+  worker: 'Return the change summary and focused test results. Stop if the work needs a shared contract, lockfile, or another worker’s files outside your assignment.',
+  reviewer: 'Report findings first with severity, path and line, consequence, and how to verify. Do not edit or start an unrelated investigation.',
+  support: 'Return a source pointer and confidence. Do not execute a reproduction or propose a patch; send fresh checks to the validation runner.',
+  escalation: 'Compare hypotheses, the evidence that separates them, and what would change the recommendation. Do not repeat a full audit or an ordinary diff review.',
+  validation: 'Use an existing safe local fixture. Report the exact command, exit status, artifact or blocker. Do not edit code or tests, install dependencies, or use production.'
+};
+
 function agentInstructions(role) {
-  return `You are Codex Kit's ${role.id} role.\n\n- Work only on the bounded task delegated by the parent.\n- Follow repository instructions and do not create a recursive agent tree.\n- Return concise evidence and uncertainties to the parent.\n- The parent owns final decisions, integration, and the user-facing result.`;
+  const readOnly = role.sandbox === 'read-only' ? '\n- Keep your work read-only. Do not modify files or external state.' : '';
+  return `You are the ${role.name ?? `codex_kit_${role.id}`} agent.\n\n- Work only on the bounded task delegated by the parent.${readOnly}\n- ${roleBoundaries[role.id]}\n- Follow repository instructions. Do not spawn children. The parent owns decisions, integration, and the final report.`;
 }
 
 function render(role, selection) {
   const model = selection.model ? `model = ${quote(selection.model)}\n` : '';
   const effort = selection.effort ? `model_reasoning_effort = ${quote(selection.effort)}\n` : '';
-  if (role.id === 'orchestrator') return `# Managed by Codex Kit. Refresh with: codex-kit models refresh --yes\n${model}${effort}[agents]\nmax_threads = 6\nmax_depth = 1\ninterrupt_message = true\n`;
-  return `# Managed by Codex Kit. Refresh with: codex-kit models refresh --yes\nname = ${quote(`codex_kit_${role.id}`)}\ndescription = ${quote(role.description)}\n${model}${effort}sandbox_mode = ${quote(role.sandbox)}\n\ndeveloper_instructions = \"\"\"\n${agentInstructions(role)}\n\"\"\"\n`;
+  if (!role.sandbox) {
+    const agentLimits = role.id === 'orchestrator' ? '[agents]\nmax_threads = 6\nmax_depth = 1\ninterrupt_message = true\n' : '';
+    return `# Managed by Codex Kit. Refresh with: codex-kit models refresh --yes\n${model}${effort}service_tier = "default"\n${agentLimits}`;
+  }
+  return `# Managed by Codex Kit. Refresh with: codex-kit models refresh --yes\nname = ${quote(role.name ?? `codex_kit_${role.id}`)}\ndescription = ${quote(role.description)}\n${model}${effort}sandbox_mode = ${quote(role.sandbox)}\n\ndeveloper_instructions = \"\"\"\n${agentInstructions(role)}\n\"\"\"\n`;
+}
+
+export function renderPinnedAgent(id, model, effort) {
+  const role = roles.find((candidate) => candidate.id === id && candidate.sandbox);
+  if (!role) throw new Error('Unknown agent role: ' + id);
+  const selection = { model: model ?? null, effort: effort ?? null, source: model ? 'pinned' : 'inherit' };
+  const content = render(role, selection);
+  return { id, target: role.target, ...selection, content, hash: hash(content) };
 }
 
 export function resolveModelRouting(catalog) {

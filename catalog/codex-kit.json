@@ -56,7 +56,7 @@
       "source": "policies/obsidian-brain.md",
       "projectInstructions": true,
       "assets": [
-        { "source": "workflow-skills/obsidian-project-brain", "target": ".agents/skills/obsidian-project-brain" }
+        { "source": "workflow-skills/obsidian-project-brain", "target": ".agents/skills/obsidian-project-brain", "preferUserSkill": "codex" }
       ],
       "globalAssets": [
         { "source": "workflow-skills/obsidian-project-brain", "target": "skills/obsidian-project-brain" }
@@ -76,12 +76,12 @@
       "kind": "project-tool",
       "scope": ["project"],
       "assets": [
-        { "source": "workflow-skills/plan-with-subagents", "target": ".agents/skills/plan-with-subagents" },
-        { "source": "workflow-skills/implement-plan-with-subagents", "target": ".agents/skills/implement-plan-with-subagents" },
-        { "source": "workflow-skills/debug-fix-with-subagents", "target": ".agents/skills/debug-fix-with-subagents" },
-        { "source": "workflow-skills/qa-e2e-sweep", "target": ".agents/skills/qa-e2e-sweep" },
+        { "source": "workflow-skills/plan-with-subagents", "target": ".agents/skills/plan-with-subagents", "preferUserSkill": "shared" },
+        { "source": "workflow-skills/implement-plan-with-subagents", "target": ".agents/skills/implement-plan-with-subagents", "preferUserSkill": "shared" },
+        { "source": "workflow-skills/debug-fix-with-subagents", "target": ".agents/skills/debug-fix-with-subagents", "preferUserSkill": "shared" },
+        { "source": "workflow-skills/qa-e2e-sweep", "target": ".agents/skills/qa-e2e-sweep", "preferUserSkill": "shared" },
         { "source": "workflow-skills/playwright-e2e-setup", "target": ".agents/skills/playwright-e2e-setup" },
-        { "source": "workflow-skills/ruflo-orchestration", "target": ".agents/skills/ruflo-orchestration" }
+        { "source": "workflow-skills/ruflo-orchestration", "target": ".agents/skills/ruflo-orchestration", "preferUserSkill": "codex" }
       ]
     },
     "promptx": {
@@ -97,7 +97,7 @@
       "kind": "project-tool",
       "scope": ["project"],
       "assets": [
-        { "source": "continuous-clean-code-refactor", "target": ".agents/skills/continuous-clean-code-refactor" }
+        { "source": "continuous-clean-code-refactor", "target": ".agents/skills/continuous-clean-code-refactor", "preferUserSkill": "shared" }
       ]
     }
   },

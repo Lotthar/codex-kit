@@ -1,6 +1,6 @@
 ---
 name: implement-plan-with-subagents
-description: Use when implementing an approved plan, PLANS.md, implementation checklist, issue plan, or output from the plan-with-subagents skill. Coordinates subagents to implement code cleanly, update tests/docs, validate, and review the diff.
+description: "Implement an approved plan and return a validated patch with evidence. Not for initial planning, automatic commits, or deployment."
 ---
 
 # Implement plan with subagents
@@ -16,9 +16,8 @@ Treat the approved plan as an explicit requirement. Use Ponytail to choose the l
 ## Model and agent strategy
 
 - The parent/main thread should act as the final coordinator and synthesizer.
-- Let Codex choose available models by default so the workflow remains portable across accounts and releases.
-- Use faster, lower-cost agents for mapping, focused tests, documentation impact checks, summaries, and mechanical slices.
-- Reserve the strongest available reasoning for unclear architecture, security-sensitive decisions, difficult debugging, and final synthesis.
+- Keep the session's selected model for coordination. Use compact assignments and delegate only when the work merits a separate context.
+- Use the escalation role for a bounded second opinion when architectural uncertainty or consequential risk could change the implementation.
 - The parent thread owns final decisions and final integration.
 
 ## Non-negotiable implementation rules
@@ -70,38 +69,12 @@ Before editing code:
 
 ## Subagent workflow
 
-For non-trivial implementation, spawn only the read-only subagents whose questions are independent and useful:
+Delegate only independent questions that justify a second context. Use `codex_kit_mapper` for locating code and tests, `codex_kit_support` for existing documentation evidence, and `codex_kit_reviewer` for a substantive scope or risk check. The parent decides the slice boundaries and integrates the work.
 
-- `implement_code_mapper`
-- `implement_plan_guard`
-- `implement_task_slicer`
-
-For plans that change public behavior, APIs, configuration, user flows, or docs, also spawn:
-
-- `implement_docs_scout`
-
-When Codex Kit model routing is installed, prefer `codex_kit_mapper` for mapping, `codex_kit_support` for plan guards and documentation checks, `codex_kit_worker` for non-overlapping implementation/test slices, and `codex_kit_reviewer` for validation and final diff review. If a Kit role is unavailable, use the named role above or an ordinary bounded subagent with the same responsibility.
-
-Wait for the read-only subagents to finish. Synthesize their results before writing code.
-
-For trivial and small targeted plans, implement directly when delegation would cost more than the change. Use one delegation level only: subagents must not spawn children or create a second task tree.
-
-Then implement in slices:
-
-- The parent may implement small slices directly.
-- Use `implement_worker` for bounded code slices.
-- Use `implement_test_writer` for focused tests.
-- Do not let multiple writer agents edit overlapping files concurrently.
-- Use serial execution when slices touch the same files, shared interfaces, migrations, lockfiles, or central abstractions.
-- If parallel writer agents are used, assign non-overlapping file sets and integrate their results in the parent thread.
-- Give each writer an explicit file allowlist. The parent owns shared files, integration, and conflict resolution.
-
-After implementation, spawn review/validation subagents:
-
-- `implement_validation_runner`
-- `implement_clean_code_reviewer`
-
-Run another focused implementation pass if review or validation finds real issues.
+- Implement small targeted slices directly where that costs less.
+- Use `codex_kit_worker` for a bounded implementation or test-only slice. Give each writer an explicit file allowlist. Writers must not overlap; sequence changes to shared interfaces, migrations, lockfiles, or central abstractions.
+- Use `validation_runner` for a focused local check and `codex_kit_reviewer` for an independent diff review when each adds value.
+- If a named role is unavailable, the parent runs the check or gives a general subagent the same bounded assignment. Use one delegation level. Wait for relevant evidence and make another focused implementation pass only if it finds a real issue.
 
 ## Implementation sequence
 
@@ -156,7 +129,7 @@ Do not claim that validation passed unless it actually passed.
 
 ### 5. Review the diff
 
-Use `implement_clean_code_reviewer` to review the final diff.
+Review the final diff. Use `codex_kit_reviewer` only if an independent review adds value for a consequential risk.
 
 The parent must address blocking findings or explicitly report why they were not addressed.
 
