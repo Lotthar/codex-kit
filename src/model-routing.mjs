@@ -19,6 +19,9 @@ const roles = [
   { id: 'reviewer', target: 'agents/codex_kit_reviewer.toml', candidates: sol, effort: 'medium', sandbox: 'read-only', description: 'Reviews a named plan or diff and returns evidence-backed findings without editing.' },
   { id: 'plan_guard', target: 'agents/codex_kit_plan_guard.toml', candidates: sol, effort: 'medium', sandbox: 'read-only', description: 'Checks each approved acceptance criterion against the candidate diff and proof; reports missing scope and unverified work.' },
   { id: 'clean_code', target: 'agents/codex_kit_clean_code.toml', candidates: luna, effort: 'medium', sandbox: 'read-only', description: 'Checks changed code for concrete maintainability issues without re-reviewing correctness or product scope.' },
+  { id: 'planning_acceptance', target: 'agents/codex_kit_planning_acceptance.toml', candidates: luna, effort: 'medium', sandbox: 'read-only', description: 'Translates planning requirements into observable acceptance checks, negative cases, and rollout safeguards without choosing the design.' },
+  { id: 'planning_architect', target: 'agents/codex_kit_planning_architect.toml', candidates: sol, effort: 'high', sandbox: 'read-only', description: 'Compares viable designs and drafts the smallest complete implementation plan from discovery and acceptance evidence.' },
+  { id: 'planning_reviewer', target: 'agents/codex_kit_planning_reviewer.toml', candidates: ['gpt-6.3-astra', ...astra, ...terra, ...luna], effort: 'high', sandbox: 'read-only', description: 'Independently challenges a frozen planning revision for missing requirements, false assumptions, risky sequencing and inadequate proof.' },
   { id: 'support', target: 'agents/codex_kit_support.toml', candidates: luna, effort: 'low', sandbox: 'read-only', description: 'Answers one factual question from existing logs, documents, or test results without running checks.' },
   { id: 'escalation', target: 'agents/codex_kit_escalation.toml', candidates: astra, effort: 'high', sandbox: 'read-only', description: 'Compares remaining hypotheses for one consequential decision after the initial investigation.' },
   { id: 'validation', name: 'validation_runner', target: 'agents/validation_runner.toml', candidates: luna, effort: 'low', sandbox: 'read-only', description: 'Runs one safe local reproduction or acceptance check and reports command, exit status, and evidence.' }
@@ -49,6 +52,9 @@ const roleBoundaries = {
   reviewer: 'Report findings first with severity, path and line, consequence, and how to verify. For the implementation workflow, independently return the candidate fingerprint and PASS, BLOCK or UNVERIFIED. Review correctness, regressions, changed contracts and missing behavioral coverage. Do not edit or start an unrelated investigation.',
   plan_guard: 'Audit only plan coverage and scope. Return one status and evidence per criterion, candidate fingerprint, and PASS, BLOCK or UNVERIFIED. Do not treat a stub, mock or green unrelated suite as acceptance.',
   clean_code: 'Audit only concrete maintainability problems in the candidate. Return candidate fingerprint, findings with file/line and consequence, and PASS, BLOCK or UNVERIFIED. Do not duplicate correctness or plan checks; style preferences are non-blocking.',
+  planning_acceptance: 'Map each requirement ID to observable success, failure cases and proof, including data safety, deployment or rollback only where relevant. Label missing evidence and distinguish existing checks from proposed checks. Do not choose the design or run anything state-changing.',
+  planning_architect: 'Use the mapper and acceptance receipts. Compare realistic options, prefer the smallest complete approach, and return ordered slices, constraints, dependencies, risks and verification keyed by requirement ID. Do not assume unresolved material user decisions or edit files.',
+  planning_reviewer: 'Review the supplied exact revision against the original brief and IDs. Return the revision, blocking findings with concrete consequence and proposed check, and PASS, BLOCK or UNVERIFIED. Challenge scope, evidence, dependencies and unnecessary complexity. Do not redraft or edit the plan.',
   support: 'Return a source pointer and confidence. Do not execute a reproduction or propose a patch; send fresh checks to the validation runner.',
   escalation: 'Compare hypotheses, the evidence that separates them, and what would change the recommendation. Do not repeat a full audit or an ordinary diff review.',
   validation: 'Use an existing safe local fixture. Report the exact command, exit status, artifact or blocker. Do not edit code or tests, install dependencies, or use production.'
@@ -85,11 +91,11 @@ export function renderPinnedAgent(id, model, effort) {
 export function resolveModelRouting(catalog) {
   const source = catalog ? 'runtime-catalog' : 'inherit';
   const worker = select(roles.find(({ id }) => id === 'worker'), catalog);
+  const architect = select(roles.find(({ id }) => id === 'planning_architect'), catalog);
   const assets = roles.map((role) => {
-    const reviewerCatalog = role.id === 'reviewer' && Array.isArray(catalog)
-      ? catalog.filter(({ slug }) => slug !== worker.model)
-      : catalog;
-    const selection = select(role, reviewerCatalog);
+    const distinctFrom = role.id === 'reviewer' ? worker.model : role.id === 'planning_reviewer' ? architect.model : null;
+    const eligible = distinctFrom ? catalog.filter(({ slug }) => slug !== distinctFrom) : catalog;
+    const selection = select(role, eligible);
     const content = render(role, selection);
     return { id: role.id, target: role.target, ...selection, content, hash: hash(content) };
   });

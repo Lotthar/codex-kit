@@ -1,4 +1,4 @@
 interface:
   display_name: "Plan With Subagents"
-  short_description: "Plan complex changes with focused subagents"
-  default_prompt: "Use $plan-with-subagents to produce an evidence-based implementation plan."
+  short_description: "Plan complex changes with four dedicated roles"
+  default_prompt: "Use $plan-with-subagents to produce a read-only plan with an independent review of the final draft."

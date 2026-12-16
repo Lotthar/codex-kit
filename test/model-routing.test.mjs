@@ -29,6 +29,9 @@ test('resolves current roles, older fallbacks, and unavailable catalog', () => {
     { id: 'reviewer', model: 'gpt-6.2-sol', effort: 'medium' },
     { id: 'plan_guard', model: 'gpt-6.2-sol', effort: 'medium' },
     { id: 'clean_code', model: 'gpt-6-luna', effort: 'medium' },
+    { id: 'planning_acceptance', model: 'gpt-6-luna', effort: 'medium' },
+    { id: 'planning_architect', model: 'gpt-6.2-sol', effort: null },
+    { id: 'planning_reviewer', model: 'gpt-6.2-astra', effort: 'high' },
     { id: 'support', model: 'gpt-6-luna', effort: 'low' },
     { id: 'escalation', model: 'gpt-6.2-astra', effort: 'high' },
     { id: 'validation', model: 'gpt-6-luna', effort: 'low' }
@@ -115,4 +118,27 @@ test('isolates nesting to the implementation profile and avoids same-model revie
   assert.equal(constrained.find(({ id }) => id === 'worker').model, 'gpt-6.2-sol');
   assert.equal(constrained.find(({ id }) => id === 'reviewer').model, null);
   assert.equal(renderPinnedAgent('reviewer', 'gpt-6.2-sol', 'medium').model, 'gpt-6.2-sol');
+});
+
+test('planning roles are read-only leaves and fail closed when no distinct reviewer model exists', async () => {
+  const current = resolveModelRouting(catalog).assets;
+  const get = (assets, id) => assets.find((asset) => asset.id === id);
+  const roleIds = ['mapper', 'planning_acceptance', 'planning_architect', 'planning_reviewer'];
+  assert.notEqual(get(current, 'planning_architect').model, get(current, 'planning_reviewer').model);
+  for (const id of roleIds) {
+    assert.match(get(current, id).content, /sandbox_mode = "read-only"/);
+    assert.match(get(current, id).content, /Do not spawn children/);
+  }
+  const onlySol = resolveModelRouting([catalog[0]]).assets;
+  assert.equal(get(onlySol, 'planning_architect').model, 'gpt-6.2-sol');
+  assert.equal(get(onlySol, 'planning_reviewer').model, null);
+  const names = ['../workflow-skills/', '../.agents/skills/'];
+  const [source, project] = await Promise.all(names.map((base) => readFile(
+    new URL(base + 'plan-with-subagents/SKILL.md', import.meta.url), 'utf8'
+  )));
+  assert.equal(source, project);
+  for (const id of roleIds) assert.ok(source.includes('codex_kit_' + id), id);
+  assert.match(source, /stale review/);
+  assert.match(source, /No generic substitutes/);
+  assert.match(source, /review incomplete/);
 });

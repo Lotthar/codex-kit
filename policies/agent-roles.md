@@ -2,11 +2,14 @@
 
 Use one agent per distinct question. The parent owns scope, file assignment, synthesis, and final decisions; ordinary workflows use one delegation level. The dedicated implementation profile permits one explicitly authorized read-only leaf per required role. A read-only instruction is not a sandbox boundary. Use an appropriate parent sandbox and verify write ownership on integration.
 
-The preferred set is **13 roles**, not 13 workers per task. The seven Kit roles and `validation_runner` are managed by the model-routing component. The specialist role names below refer to existing global definitions. Preserve existing model selections during wording-only migrations.
+The preferred set is **16 roles**, not 16 workers per task. The ten Kit roles and `validation_runner` are managed by the model-routing component. The specialist role names below refer to existing global definitions. Preserve existing model selections during wording-only migrations.
 
 | Canonical role | Output boundary | Existing role names to migrate |
 | --- | --- | --- |
 | `codex_kit_mapper` | Small map of files, symbols, nearest tests and constraints; no patch. | `code-mapper`, `planner_explorer`, `implement_code_mapper`, `debug_triage`, `qa_stack_mapper` |
+| `codex_kit_planning_acceptance` | Observable proof of requirements and failure cases before a design is chosen. | Planning only. |
+| `codex_kit_planning_architect` | Compare options and draft ordered implementation slices; no edits. | Planning only. |
+| `codex_kit_planning_reviewer` | Challenge a frozen plan revision on a different model from its architect. | Planning only. |
 | `codex_kit_support` | Extract a fact from existing evidence; no fresh execution. | `failure_log_analyzer`, `implement_docs_scout` |
 | `codex_kit_worker` | One approved code or test slice with explicit file ownership. | `implement_worker`, `implementation-worker`, `implement_test_writer` |
 | `codex_kit_reviewer` | Review a named diff or plan; findings with severity, evidence, and verification. | `reviewer`, `patch_reviewer`, `risk_checker` |

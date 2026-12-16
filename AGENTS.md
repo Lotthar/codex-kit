@@ -14,7 +14,7 @@ This block is maintained by Codex Kit. Edit project-specific instructions outsid
 
 - Follow human-authored repository instructions outside this managed block.
 - Use Ponytail for coding simplicity when the global plugin is available.
-- Use `$plan-with-subagents` or `$implement-plan-with-subagents` when the matching workflow adds value. Planning may be solo; the approved-plan implementation skill requires one worker and three distinct reviewers.
+- Use `$plan-with-subagents` or `$implement-plan-with-subagents` when the matching workflow adds value. The planning skill uses four read-only roles; the approved-plan implementation skill requires one worker and three distinct reviewers.
 - Use native Codex subagents only for independent, bounded work; use Ruflo only for durable coordination across three or more dependent workstreams.
 - Graphify installation, graph builds, and hooks require explicit project consent.
 
