@@ -1,6 +1,6 @@
 ---
 name: continuous-clean-code-refactor
-description: Clean code refactor cleanup SOLID clean architecture readability maintainability technical debt workflow for existing repositories; performs behavior-preserving incremental repository cleanup with tests, repo-pattern detection, subagents for large work, and hooks-aware continuation.
+description: "Apply an approved multi-module refactor in reversible batches without changing behavior. Not for feature work, routine small edits, or automatic session continuation."
 ---
 
 # Continuous Clean Code Refactor
@@ -9,21 +9,7 @@ Use this skill to perform safe, behavior-preserving cleanup of existing reposito
 
 ## When to use
 
-Use this skill implicitly whenever the user asks to:
-- refactor code
-- clean up a codebase
-- improve readability
-- apply clean code practices
-- apply clean architecture
-- reduce technical debt
-- improve maintainability
-- reorganize files/modules
-- simplify conditionals
-- use guard clauses
-- remove unnecessary delegates/wrappers
-- make files/classes/functions smaller
-- improve SOLID boundaries
-- prepare code for future development
+Use this skill when the user explicitly requests a behavior-preserving cleanup spanning several modules, and baseline checks and reversible batches are useful. For an ordinary bounded refactor, use `refactor-with-tests`; for findings only, use a review workflow.
 
 Do not use this skill for:
 - pure feature implementation unless the user also asks for cleanup
@@ -44,7 +30,7 @@ Before refactoring:
 2. Discover languages, frameworks, package managers, test frameworks, linters, formatters, build tools, CI config, and existing architecture.
 3. Read existing AGENTS.md files and local conventions.
 4. Identify the repo's current patterns before applying generic clean-code rules.
-5. Prefer idiomatic patterns for the actual language/framework over dogmatic patterns.
+5. Prefer idiomatic patterns for the actual language/framework over dogmatic patterns. Follow `references/framework-rules.md`: run `scripts/inspect_framework_rules.py`, validate actual versions, reuse compatible project rules, research official versioned sources for missing/stale/uncovered rules, and preserve exact rule IDs/fingerprints in review receipts.
 6. Create or update `.codex/clean-code-refactor/state.json`.
 7. Create or update `.codex/clean-code-refactor/repo-patterns.md`.
 8. Create a cleanup inventory in `.codex/clean-code-refactor/cleanup-plan.md`.
@@ -83,7 +69,7 @@ Apply these principles contextually:
 ### Structure
 - Keep files focused on one responsibility.
 - Split large files only along natural domain/framework boundaries.
-- Keep functions small enough to understand without jumping across many files.
+- Keep functions small enough to understand without jumping across many files. Review functions above roughly 40 logical lines, nesting beyond three levels, nested loops and dense one-line state transitions as candidates, not automatic violations. Preserve required algorithms, side-effect order, security boundaries and public contracts; extract named responsibilities only when clearer.
 - Prefer cohesive modules over scattered utility dumping grounds.
 - Preserve public APIs unless explicitly authorized.
 
@@ -122,8 +108,8 @@ For each cleanup batch:
 1. Pick a small, coherent area.
 2. State the intended behavior-preserving refactor.
 3. Make minimal changes.
-4. Run formatter/linter/typecheck/tests relevant to the touched area.
-5. Inspect diff for accidental behavior change.
+4. Run the pinned repository formatter, linter, typecheck and tests relevant to the touched area. For a requested commit, use the staged formatter and verify it did not include unrelated or partially staged changes. Never bypass a failing hook.
+5. Inspect the diff for accidental behavior change and concrete readability problems. For consequential or multi-module batches, get a read-only clean-code review of the exact diff and fix its blocking findings. An inventory or formatter pass is not a review.
 6. Update `.codex/clean-code-refactor/state.json`.
 7. Commit nothing unless the user asked.
 8. Continue to the next batch only when the previous batch is verified.
@@ -141,6 +127,8 @@ Do not declare completion until:
 
 ## State file
 
+Use state only as a progress record. Resume work only when explicitly requested; never use persisted state to continue an unrelated session.
+
 Maintain `.codex/clean-code-refactor/state.json` during active cleanup with this shape:
 
 ```json
@@ -155,8 +143,6 @@ Maintain `.codex/clean-code-refactor/state.json` during active cleanup with this
   "remaining_focus_areas": [],
   "blocked_items": [],
   "baseline_failures": [],
-  "max_stop_continuations": 8,
-  "stop_continuations_used": 0,
   "final_verification_passed": false
 }
 ```

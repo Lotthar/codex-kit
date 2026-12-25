@@ -33,3 +33,7 @@ Before retiring an old role, inventory exact ID and filename references in canon
 ## Applying the managed role wording
 
 `node scripts/apply-agent-role-contracts.mjs` previews the narrow changes against `CODEX_HOME`. `--yes` applies them using a tracked transaction. The installer rejects missing or changed owned files, preserves installed parent profile bytes, preserves existing role model and effort, and uses the existing support model selection for the new validator. No broad model catalog refresh is required. Run a second preview for an idempotence check.
+
+## Shared framework rule evidence
+
+Use the existing continuous clean-code workflow's `references/framework-rules.md` for actual version and project-specific rule evidence. Mapper and architect identify compatible rules and evidence-based design alternatives in trusted planning; use SOLID contextually, retain simpler existing patterns when appropriate, and record the selected/rejected approach with verification. acceptance, plan guard and QA verify applicable rule checks. Worker receives the approved rule IDs and stack/document fingerprints; the clean-code reviewer checks the exact same evidence against the candidate. The independent correctness review remains distinct. The AI Software Factory's corresponding roles consume this same target-project contract under the existing approval and isolation boundaries, not a separate policy. Missing evidence and runtime support remain explicit blockers or unverified, not permission to execute a provider.

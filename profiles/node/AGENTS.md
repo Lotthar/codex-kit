@@ -5,6 +5,7 @@ Apply this profile in addition to the generic profile. Preserve the supported No
 ## Workspace and architecture
 
 - Read `package.json`, the active lockfile, workspace config, TypeScript config, engines, and CI before choosing commands or runtime features.
+- Verify actual runtime targets, lock versions and newer built-in availability against the supported matrix; use the shared framework evidence workflow.
 - Preserve ESM/CommonJS, `exports`/`imports`, entry points, declaration files, and browser/server boundaries. Keep HTTP, CLI, queue, and worker entry points thin.
 - Put domain decisions in testable modules; validate JSON, requests, messages, and environment values at runtime boundaries. Keep filesystem, network, database, clock, and process access explicit.
 

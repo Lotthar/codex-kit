@@ -1,0 +1,5 @@
+#!/bin/sh
+set -eu
+npm run format:staged
+npm run format:staged:check
+git diff --cached --check

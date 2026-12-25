@@ -30,7 +30,7 @@ Before refactoring:
 2. Discover languages, frameworks, package managers, test frameworks, linters, formatters, build tools, CI config, and existing architecture.
 3. Read existing AGENTS.md files and local conventions.
 4. Identify the repo's current patterns before applying generic clean-code rules.
-5. Prefer idiomatic patterns for the actual language/framework over dogmatic patterns.
+5. Prefer idiomatic patterns for the actual language/framework over dogmatic patterns. Follow `references/framework-rules.md`: run `scripts/inspect_framework_rules.py`, validate actual versions, reuse compatible project rules, research official versioned sources for missing/stale/uncovered rules, and preserve exact rule IDs/fingerprints in review receipts.
 6. Create or update `.codex/clean-code-refactor/state.json`.
 7. Create or update `.codex/clean-code-refactor/repo-patterns.md`.
 8. Create a cleanup inventory in `.codex/clean-code-refactor/cleanup-plan.md`.
@@ -69,7 +69,7 @@ Apply these principles contextually:
 ### Structure
 - Keep files focused on one responsibility.
 - Split large files only along natural domain/framework boundaries.
-- Keep functions small enough to understand without jumping across many files.
+- Keep functions small enough to understand without jumping across many files. Review functions above roughly 40 logical lines, nesting beyond three levels, nested loops and dense one-line state transitions as candidates, not automatic violations. Preserve required algorithms, side-effect order, security boundaries and public contracts; extract named responsibilities only when clearer.
 - Prefer cohesive modules over scattered utility dumping grounds.
 - Preserve public APIs unless explicitly authorized.
 
@@ -108,8 +108,8 @@ For each cleanup batch:
 1. Pick a small, coherent area.
 2. State the intended behavior-preserving refactor.
 3. Make minimal changes.
-4. Run formatter/linter/typecheck/tests relevant to the touched area.
-5. Inspect diff for accidental behavior change.
+4. Run the pinned repository formatter, linter, typecheck and tests relevant to the touched area. For a requested commit, use the staged formatter and verify it did not include unrelated or partially staged changes. Never bypass a failing hook.
+5. Inspect the diff for accidental behavior change and concrete readability problems. For consequential or multi-module batches, get a read-only clean-code review of the exact diff and fix its blocking findings. An inventory or formatter pass is not a review.
 6. Update `.codex/clean-code-refactor/state.json`.
 7. Commit nothing unless the user asked.
 8. Continue to the next batch only when the previous batch is verified.

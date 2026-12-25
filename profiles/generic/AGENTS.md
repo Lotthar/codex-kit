@@ -1,12 +1,13 @@
 # Generic project profile
 
-This profile supplies the small, always-loaded rules for every Codex Kit project. Use the matching on-demand skill for detailed framework, migration, QA, or release workflows.
+Use on-demand framework, migration, QA and release skills.
 
 ## Scope and discovery
 
 - Follow system, user, root `AGENTS.md`, then nearest path instructions; an approved plan beats this profile.
 - Preserve public behavior, requested scope, and unrelated user changes. Check Git status before editing.
-- Start with exact symbols, callers, tests, the smallest manifest/config, and repository scripts; do not load the whole repository when a focused map is enough.
+- Start with exact symbols, callers, tests, minimal manifest/config and scripts; avoid whole-repository reads when a focused map suffices.
+- Use scoped `CLEAN-CODE.md`: version evidence, rule IDs, contextual SOLID/design rationale and checks for consequential work.
 - Identify generated, vendored, migration, fixture, and lock files before touching them; separate baseline failures from new ones.
 
 ## Implementation and safety

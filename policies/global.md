@@ -2,6 +2,17 @@
 
 Use focused context, preserve existing work, choose the smallest verified implementation, and only use persistent orchestration when the task has three or more dependent workstreams or explicitly needs durable memory.
 
+## Mandatory maintainability and commit gate
+
+For every source-code change, inspect the changed functions and their surrounding boundaries before declaring completion. Use a small inline review for trivial edits; for consequential or multi-module changes require a read-only `codex_kit_clean_code` review of the exact final diff. Approved-plan implementation already requires this role. Correct concrete findings before claiming success; preserve baseline debt outside scope and report justified exceptions.
+
+- Prefer clear domain names, single-responsibility functions, guard clauses, cohesive modules and predictable control flow. Split a long function at meaningful responsibility boundaries, not by arbitrary line count. Treat functions over roughly 40 logical lines, nesting beyond three levels, nested loops, repeated conditionals and dense one-line state transitions as review triggers, not automatic violations.
+- Keep necessary nested iteration, algorithmic complexity, security boundaries, ordering, transactions, side effects and error contracts intact. Reject needless indirection, duplicate policy logic, generic helper dumping grounds and speculative abstractions. Do not refactor unrelated files on a routine fix.
+- Before every requested commit, run the repository's pinned formatter on the staged changes, then check formatting, diff, and the relevant behavioral tests. Use the existing Git hook when available; do not bypass it. Never stage unrelated or partially staged work by accident. If tooling cannot run, or a concrete maintainability defect remains, do not mark the change verified or silently commit. Preserve the user's changes and explain the blocker.
+- For explicitly requested broad cleanup use `$continuous-clean-code-refactor` and make reversible behavior-preserving batches. Inventory scripts identify candidates; a dry-run inventory and passing formatter do not prove clean code.
+
+For every consequential or framework-dependent change, derive the applicable clean-code rules from the target project's actual stack and version evidence before choosing a design, editing or reviewing. Use the shared `continuous-clean-code-refactor/references/framework-rules.md` workflow and its read-only stack/cache probe; reuse compatible local `CLEAN-CODE.md` evidence, refresh when missing/stale or uncovered. Use official version-matched docs or tagged upstream sources. Record rule IDs, scope, source, checks and unresolved assumptions. Before material design choices compare the simplest viable alternatives using applicable SOLID principles and version-matched evidence; choose patterns by actual project constraints, not a fixed framework-to-pattern mapping. A matching cache without a substantive design rationale requires contextual review. A stale/unknown cache is not a pass. In read-only planning, return candidate rules without writing them. Factory planning, developers and all relevant reviewers use the same frozen stack fingerprint, document hash and rule IDs; providers do not perform arbitrary network research in isolated workers.
+
 ## Workflow choices
 
 - Default to one parent agent and normal chat for a clear, bounded request. State the check and run it. Keep project commands and constraints in the nearest repository instructions.

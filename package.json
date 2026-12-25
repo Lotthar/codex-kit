@@ -4,16 +4,50 @@
   "private": true,
   "description": "Reproducible, safe Codex setup for global and project workflows.",
   "type": "module",
-  "bin": { "codex-kit": "./bin/codex-kit.mjs" },
-  "engines": { "node": ">=20" },
-  "files": ["bin", "src", "catalog", "policies", "profiles", "schemas", "workflow-skills", "promptx/skills", "promptx/templates", "promptx/promptx.mjs", "continuous-clean-code-refactor", "setup-graphify-codex.mjs", "README.md", "SECURITY.md", "LICENSE", "CHANGELOG.md"],
+  "bin": {
+    "codex-kit": "./bin/codex-kit.mjs"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "files": [
+    "bin",
+    "src",
+    "catalog",
+    "policies",
+    "profiles",
+    "schemas",
+    "workflow-skills",
+    "promptx/skills",
+    "promptx/templates",
+    "promptx/promptx.mjs",
+    "continuous-clean-code-refactor",
+    "setup-graphify-codex.mjs",
+    "README.md",
+    "SECURITY.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
   "scripts": {
     "test": "node --test",
     "check": "node scripts/check-syntax.mjs",
     "lint": "npm run check",
-    "coverage": "node --experimental-test-coverage --test"
+    "coverage": "node --experimental-test-coverage --test",
+    "format": "prettier --write",
+    "format:check": "prettier --check",
+    "format:staged": "node scripts/format-staged.mjs",
+    "format:staged:check": "node scripts/format-staged.mjs --check",
+    "hooks:install": "git config --local core.hooksPath .githooks"
   },
   "license": "MIT",
-  "repository": { "type": "git", "url": "git+ssh://git@github.com/Lotthar/codex-kit.git" },
-  "dependencies": { "cross-spawn": "7.0.6" }
+  "repository": {
+    "type": "git",
+    "url": "git+ssh://git@github.com/Lotthar/codex-kit.git"
+  },
+  "dependencies": {
+    "cross-spawn": "7.0.6"
+  },
+  "devDependencies": {
+    "prettier": "3.10.3"
+  }
 }
